@@ -11,11 +11,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "fundamentals-bedrock",
     situation:
-      "A team is about to kick off a batch of 50,000 prompts against a Bedrock model and wants to estimate the token cost beforehand, without actually running inference (and paying for it) just to find out.",
-    constraints:
-      "- Needs a cost estimate before committing to the full run\n- Should not incur any inference charges just to get the estimate\n- Wants this as a pre-flight check, not a post-hoc bill surprise",
+      "Before running 50,000 prompts through a Bedrock model, a team wants a token-cost estimate without paying for any inference.",
+    constraints: "",
     question:
-      "What should they use to estimate token usage without running inference?",
+      "Which tool provides this?",
     referenceSolution:
       "Use Bedrock's CountTokens API, a free API that returns the token count for a given request without running inference - the team can run it against their prompt set to estimate total tokens (and therefore cost) before committing to the full 50,000-prompt run, with zero inference charges incurred.",
     rubricNotes:
@@ -115,11 +114,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "fundamentals-bedrock",
     situation:
-      "A legal-tech company wants a model that fluently understands dense legal terminology and phrasing patterns across a huge corpus of unlabeled legal text, without needing to re-explain legal jargon and conventions in every single prompt. They don't have labeled prompt/completion pairs - just a large volume of raw legal documents.",
-    constraints:
-      "- Only has unlabeled raw text available, no labeled prompt/completion pairs\n- Wants the model to internalize domain vocabulary/phrasing, not answer specific Q&A pairs\n- Wants to avoid re-explaining jargon/conventions in every prompt\n- This is about general domain fluency, not fresh factual lookups",
+      "A legal-tech company has a huge corpus of raw, unlabeled legal text and no prompt/completion pairs. It wants a model that internalizes legal vocabulary and phrasing instead of re-explaining jargon in every prompt.",
+    constraints: "",
     question:
-      "What customization technique fits 'internalize domain vocabulary from raw unlabeled text'?",
+      "Which customization technique fits?",
     referenceSolution:
       "Use Continued Pre-training, which familiarizes the model with domain text using unlabeled raw text (no input/output structure required, unlike full fine-tuning which needs labeled prompt/completion pairs) - this directly matches both constraints: only raw unlabeled text is available, and the goal is general domain vocabulary/phrasing fluency (not specific Q&A behavior), embedded into the model so it doesn't need jargon re-explained per prompt.",
     rubricNotes:
@@ -271,11 +269,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "fundamentals-bedrock",
     situation:
-      "A large enterprise runs its Bedrock models in a central 'AI platform' AWS account, but a business unit's existing OpenSearch domain (holding their proprietary data) lives in their own separate AWS account. They want to do semantic search against that OpenSearch domain using the central account's Bedrock embedding model, without migrating the OpenSearch domain or duplicating data across accounts.",
-    constraints:
-      "- Bedrock models live in one AWS account, OpenSearch domain lives in a different account\n- Doesn't want to migrate the OpenSearch domain or copy/duplicate the data\n- Needs semantic search (embeddings generated via the central account's Bedrock model) against the business unit's existing index\n- Must respect account-level IAM boundaries, not bypass them",
+      "A business unit's OpenSearch domain holds proprietary data in its own AWS account, while the enterprise's Bedrock models live in a central AI platform account. The team wants semantic search over that domain using the central account's embedding model, without migrating or duplicating data and without bypassing account-level IAM boundaries.",
+    constraints: "",
     question:
-      "How should they enable cross-account semantic search without migrating data?",
+      "Which approach correctly enables cross-account semantic search?",
     referenceSolution:
       "Use OpenSearch's remote-inference connector, which supports semantic search across accounts, combined with an IAM role in the Bedrock account that explicitly allows `InvokeModel` access from the OpenSearch account. This is the standard documented pattern for exactly this cross-account Bedrock+OpenSearch setup - no data migration or duplication needed, and the access is scoped via IAM rather than broadly opening up either account.",
     rubricNotes:
@@ -323,11 +320,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "HARD",
     domainSlug: "fundamentals-bedrock",
     situation:
-      "A consumer app lets users generate images from prompts like 'a doctor' or 'a CEO.' The team noticed the model defaults to a narrow, stereotyped visual representation when the prompt doesn't specify demographic details, rather than reflecting real-world diversity or asking the user to clarify.",
-    constraints:
-      "- Prompts are often demographically ambiguous (no race/gender/age specified)\n- Model currently defaults to narrow stereotyped outputs in that ambiguous case\n- Team wants to address this at the prompting/product layer, not necessarily retrain the model from scratch\n- Should still respect a user's explicit demographic specification when they do provide one",
+      "An image-generation app returns narrow, stereotyped depictions for ambiguous prompts like \"a doctor\" or \"a CEO\". The team wants to fix this at the prompting/product layer without retraining, and explicit demographic requests from users must still be honored.",
+    constraints: "",
     question:
-      "What bias-mitigation technique directly targets this ambiguous-prompt stereotyping pattern?",
+      "Which bias-mitigation technique directly targets this ambiguous-prompt stereotyping?",
     referenceSolution:
       "Apply disambiguation - explicitly prompting the user to specify the demographic dimension they want (or, at the system level, instructing the model to produce varied representations rather than defaulting to one narrow stereotype when the prompt is ambiguous), aligned with frameworks like Text-to-Image Disambiguation (TIED) and the Text-to-Image Ambiguity Benchmark (TAB) referenced in the course material. This directly targets the specific failure mode described (ambiguous prompt -> stereotyped default) without requiring a full model retrain, and still respects explicit user-provided demographic specifications when given.",
     rubricNotes:
@@ -379,11 +375,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "managing-data",
     situation:
-      "A team ran a Glue Crawler against their S3 data lake and now assumes their raw data has been copied into the Glue Data Catalog, so they're planning to delete the original S3 files to save storage cost.",
-    constraints:
-      "- Glue Crawler has already run and populated the Data Catalog\n- Team assumes the Catalog now holds the actual data\n- Planning to delete original S3 files based on that assumption",
+      "After running a Glue Crawler on their S3 data lake, an engineer says: \"The data is now in the Data Catalog, so we can delete the original S3 files to save money.\"",
+    constraints: "",
     question:
-      "Is it safe to delete the original S3 files? Why or why not?",
+      "Is it safe to delete the original S3 files, and why?",
     referenceSolution:
       "No - a Glue Crawler's Data Catalog stores only table definitions (schema), not the actual data itself; the raw data always stays in S3 (or wherever the source lives). Deleting the original S3 files would destroy the actual underlying data, leaving only an empty schema definition in the Catalog with nothing to query. The Catalog is a metadata layer, not a data copy.",
     rubricNotes:
@@ -405,11 +400,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "managing-data",
     situation:
-      "An agent's DynamoDB-backed FAQ cache is getting ProvisionedThroughputExceededException errors specifically on one extremely popular FAQ item that gets read far more often than any other item in the table, even though the table's overall average read load is well within provisioned capacity.",
-    constraints:
-      "- One specific item ('hot key') receives disproportionately high read traffic\n- Table's overall average load is well within capacity - this is a hot-key problem, not overall under-provisioning\n- Application code changes should be minimal\n- Wants microsecond-latency reads for this hot item ideally",
+      "A DynamoDB-backed FAQ cache throws ProvisionedThroughputExceededException on reads, but only for one extremely popular item. Average table load is well within provisioned capacity.",
+    constraints: "",
     question:
-      "What's the standard fix for a read-heavy hot-key throttling problem like this?",
+      "What is the standard fix with the LEAST application change?",
     referenceSolution:
       "Add DAX (DynamoDB Accelerator) in front of the table - a fully managed in-memory cache with microsecond latency that requires no application code changes, which directly absorbs the disproportionate read traffic on the hot FAQ item without needing to over-provision the entire table's capacity just to handle one hot key. This is the standard documented fix for exactly this read-heavy hot-key throttling pattern.",
     rubricNotes:
@@ -483,11 +477,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "managing-data",
     situation:
-      "An RDS-backed operational database dropped below 10% free storage for about 2 minutes during a brief traffic spike, then recovered. The team expected storage autoscaling to kick in but it didn't, and they're confused about why - and whether they need to worry about a similar near-miss in the future.",
-    constraints:
-      "- Free storage dropped below 10% for roughly 2 minutes, then recovered\n- Team expected autoscaling to trigger but it didn't\n- No autoscaling event was logged\n- Want to understand the actual trigger conditions, not just re-check the Maximum Storage Threshold setting",
+      "An RDS instance dipped below 10% free storage for about two minutes during a traffic spike, then recovered. Storage autoscaling never triggered and no scaling event was logged.",
+    constraints: "",
     question:
-      "Why didn't autoscaling trigger, and is that expected behavior?",
+      "Why didn't autoscaling trigger, and is that expected?",
     referenceSolution:
       "This is expected behavior, not a misconfiguration: RDS storage autoscaling specifically requires the low-storage state (<10% free) to persist for at least 5 minutes AND at least 6 hours must have passed since the last storage modification - a brief 2-minute dip doesn't meet the persistence threshold, so no scaling event is expected to fire. The team doesn't need to change anything for this particular near-miss, but should understand that a SUSTAINED (5+ minute) low-storage period would trigger it, assuming the 6-hour cooldown since the last modification has also elapsed.",
     rubricNotes:
@@ -561,11 +554,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "managing-data",
     situation:
-      "An agent stores chat session state in DynamoDB, and sessions that have been inactive for more than 24 hours should be cleaned up automatically - both to control storage cost and to trigger a downstream archival process (writing a summary to S3) before the session record disappears.",
-    constraints:
-      "- Sessions inactive >24 hours should be automatically removed\n- Wants this at no extra deletion cost\n- Needs to trigger a downstream archival step (summarize to S3) in reaction to the deletion, not just silently lose the record\n- Shouldn't require a scheduled batch-scan job to find and delete expired items",
+      "Chat sessions inactive for 24+ hours must be removed automatically at no deletion cost, and each removal must trigger an archival step that writes a summary to S3, with no scheduled scan job.",
+    constraints: "",
     question:
-      "What DynamoDB feature combination achieves automatic, free expiration with a downstream reaction?",
+      "Which DynamoDB feature combination achieves this?",
     referenceSolution:
       "Use DynamoDB TTL (Time To Live) with a Unix-epoch expiry timestamp attribute set to 24 hours after last activity - TTL deletions are free and automatic, with no scheduled scan job needed. Pair this with DynamoDB Streams, since TTL deletions flow into DynamoDB Streams just like any other deletion, letting a Lambda function subscribed to the stream react to the expiration event and perform the downstream archival (summarize and write to S3) before/as the record is removed.",
     rubricNotes:

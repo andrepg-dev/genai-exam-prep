@@ -59,10 +59,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "sagemaker",
     situation:
-      "A deployed credit-risk model's overall accuracy (verified against later-known outcomes) hasn't meaningfully changed, but the risk team notices the model is now leaning much more heavily on a feature ('zip code') that used to matter far less, while other features that used to matter more have faded in influence.",
-    constraints:
-      "- Overall accuracy is stable - this isn't a data-quality or model-quality drift story\n- The concern is specifically about which features are driving predictions, not whether predictions are still correct\n- Already using SageMaker Model Monitor with CloudWatch integration",
-    question: "Which Model Monitor monitoring type should be reviewed to investigate this, and why?",
+      "A credit-risk model's accuracy is unchanged, but it now leans heavily on \"zip code\" while formerly important features have faded in influence.",
+    constraints: "",
+    question:
+      "Which Model Monitor monitoring type should be reviewed, and why?",
     referenceSolution:
       "Review feature-attribution drift monitoring. It compares training-time feature importance ranking against live feature importance ranking using the NDCG (Normalized Discounted Cumulative Gain) score, which is exactly the symptom described: predictions are still accurate, but the *relative influence* of features (zip code rising, others fading) has shifted. Data-quality drift would flag changes in the input feature distributions themselves (not which features matter most), and model-quality drift measures accuracy/error against Ground Truth labels (which the team says hasn't changed) - neither directly surfaces a change in feature importance ranking the way feature-attribution drift does.",
     rubricNotes:
@@ -419,10 +419,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "sagemaker",
     situation:
-      "A robotics company's on-device defect-detection model is too slow and too large for their current hardware generation. An engineer has proposed skipping optimization work entirely and ordering a more powerful (and significantly pricier) new hardware revision for the whole fleet instead.",
-    constraints:
-      "- Current hardware is genuinely under-spec for the model as-is\n- The proposed hardware upgrade is expensive at fleet scale and hasn't been justified against cheaper alternatives\n- Some accuracy loss is acceptable if it meaningfully improves size/speed\n- No one has yet measured where the actual bottleneck is (model size vs. inference compute vs. something else)",
-    question: "What should happen before committing to the hardware upgrade, and what techniques are available?",
+      "A robotics company's on-device defect model is too large and slow for current hardware, and an engineer proposes buying pricier new hardware for the whole fleet instead of optimizing. No one has measured the actual bottleneck, and some accuracy loss is acceptable.",
+    constraints: "",
+    question:
+      "What should happen BEFORE committing to the hardware upgrade, and which techniques are available?",
     referenceSolution:
       "Before any hardware purchase, measure where the actual performance/cost/utilization bottleneck is - the course's own guidance here is to 'avoid premature optimization, don't solve problems that don't exist.' If the bottleneck is genuinely model size/compute (not something else, like inefficient pre/post-processing code), apply model compression techniques: quantization (reducing numerical precision of weights), pruning (removing low-impact weights/connections), or knowledge distillation (training a smaller 'student' model to mimic a larger 'teacher' model's behavior). These can often get an existing model to fit current hardware's constraints with an acceptable accuracy trade-off, at a fraction of the cost of a fleet-wide hardware upgrade - and if compression alone isn't enough, that measurement work also gives a much stronger, evidence-based case for the hardware investment.",
     rubricNotes:
@@ -558,10 +558,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "more-tools",
     situation:
-      "A team's support agent needs to actually check order status in a backend order-management system when a customer asks, not just describe how it would check - today the agent only has a system prompt telling it to 'pretend' to look things up, which obviously produces made-up answers.",
-    constraints:
-      "- Needs a real, callable action that queries the actual backend system\n- Call volume is low/moderate per conversation (one lookup per relevant question, not constant polling)\n- Team wants to avoid managing an always-on server just for this one function\n- Using an agent framework (Strands) with tool-use support",
-    question: "How should this real backend lookup be implemented and exposed to the agent as a tool?",
+      "A support agent invents order statuses because its system prompt just tells it to \"pretend\" to look them up. It needs a real lookup against the order-management backend at low-to-moderate volume, with no always-on server, using a Strands agent.",
+    constraints: "",
+    question:
+      "How should the lookup be implemented and exposed to the agent as a tool?",
     referenceSolution:
       "Implement the order-status lookup as an AWS Lambda function (stateless, pay-per-invocation, no server to manage) and wire it up as a tool the Strands agent's reasoning loop can call - functionally equivalent to a Bedrock Agent Action Group invoking a Lambda tool. The agent model decides when to call the tool during its reasoning, Lambda executes the real backend query and returns a structured result, and the agent incorporates that real data into its response instead of fabricating an answer. Lambda fits the stated constraints precisely: low/moderate, bursty call volume with no need for an always-on server is exactly Lambda's sweet spot.",
     rubricNotes:
@@ -693,10 +693,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "more-tools",
     situation:
-      "A company's Bedrock Knowledge Base ingests policy documents stored in S3. Right now, someone has to remember to manually trigger a re-sync in the console whenever a document changes - which means the chatbot sometimes answers from stale policy for days until someone remembers.",
-    constraints:
-      "- Source documents in S3 change periodically (not on a strict schedule - whenever the policy team edits something)\n- Chatbot answers should reflect changes promptly, without manual intervention\n- Team wants to avoid an always-on process constantly polling S3 for changes\n- Re-ingestion should only run when something actually changed, not needlessly on a fixed timer regardless of activity",
-    question: "How should Knowledge Base re-ingestion be automated?",
+      "A Knowledge Base ingests policy documents from S3, but someone has to trigger each re-sync by hand, so the chatbot sometimes serves stale policy for days. Documents change irregularly, and the team wants no polling process and no needless syncs on a fixed timer.",
+    constraints: "",
+    question:
+      "How should re-ingestion be automated?",
     referenceSolution:
       "Wire up an EventBridge rule reacting to S3 object-change events (object created/updated) on the policy document bucket, triggering a Lambda function that calls StartIngestionJob on the Knowledge Base's data source. This is event-driven rather than polling-based: nothing runs (and nothing costs money) until an actual document change occurs, re-ingestion happens promptly after a real edit rather than on a fixed timer, and there's no always-on process watching S3. EventBridge is explicitly the recommended 'keep your vector store up to date' automation backbone for this kind of Knowledge Base/vector-store sync need.",
     rubricNotes:
@@ -963,10 +963,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "more-tools",
     situation:
-      "A two-person startup has built a working Bedrock-backed agent on the backend and now needs to ship a web frontend - with hosting, authentication, and basic backend provisioning - as fast as possible to start getting user feedback, without hiring additional engineers or spending weeks on infrastructure setup.",
-    constraints:
-      "- Two-person team, no dedicated DevOps/infrastructure engineer\n- Priority is speed to a usable MVP, not maximal customization\n- Needs frontend hosting, user authentication, and a way to provision supporting backend resources\n- Already has a working Bedrock/agent backend to connect to",
-    question: "What's the fastest path to a working, hosted frontend for this MVP?",
+      "A two-person startup with a working Bedrock agent backend needs a hosted web frontend with authentication and basic backend provisioning as fast as possible, and has no DevOps engineer.",
+    constraints: "",
+    question:
+      "What is the fastest path to a hosted MVP frontend?",
     referenceSolution:
       "Use AWS Amplify: a full-stack framework combining frontend hosting (with CI/CD from a git repo) and backend provisioning (including authentication, typically via Cognito under the hood, and other supporting resources) in one tool built specifically for small teams/MVP-stage products to ship quickly without hand-assembling infrastructure. This directly matches the stated priority (speed, small team, no dedicated infra engineer) better than manually wiring together S3, CloudFront, Cognito, and a CI/CD pipeline as separate pieces.",
     rubricNotes:
@@ -1008,10 +1008,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "HARD",
     domainSlug: "more-tools",
     situation:
-      "A team has a working Orchestrator-Workers multi-agent research system built with Strands and Agent Squad: an orchestrator fans out independent research sub-tasks to parallel worker agents, then synthesizes the results. It performs well. A newly-joined engineer argues the whole thing should be rebuilt on AWS Step Functions instead, on the grounds that 'state machines are inherently more reliable than agent frameworks.'",
-    constraints:
-      "- The current Strands/Agent Squad orchestration already works well in production\n- No new requirement has emerged that the current system can't handle\n- Rebuilding would mean re-implementing fan-out, parallel execution, and synthesis logic that already exists and works\n- Team has limited engineering time and competing priorities",
-    question: "Should the team rebuild this orchestration in Step Functions? How should they evaluate the proposal?",
+      "A Strands/Agent Squad Orchestrator-Workers research system works well in production. A newly joined engineer argues it should be rebuilt on Step Functions because \"state machines are inherently more reliable than agent frameworks.\" No requirement is currently unmet, and engineering time is limited.",
+    constraints: "",
+    question:
+      "Should the team rebuild it, and how should they evaluate the proposal?",
     referenceSolution:
       "No - not without a concrete, currently-unmet need driving it. Step Functions is a legitimate and sometimes-better choice for multi-step orchestration (it's explicitly called out as an alternative for parallel multi-agent fan-out, and it's well suited to things agent frameworks handle poorly, like a workflow step that must pause for days waiting on a human approval gate, or coordinating a mix of agent and non-agent business-process steps). But 'state machines are inherently more reliable' isn't, by itself, a reason to discard a working system and re-implement functionality (fan-out, parallel execution, synthesis) that Strands/Agent Squad already provides and that's already proven in production. The right framing: keep the native orchestration since it already satisfies every current requirement, and reach for Step Functions specifically when a new requirement appears that the agent framework genuinely doesn't cover well - not as a wholesale, unmotivated replacement.",
     rubricNotes:

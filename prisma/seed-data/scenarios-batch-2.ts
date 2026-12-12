@@ -11,11 +11,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "agentic-ai",
     situation:
-      "A team has a dozen internal REST APIs and a few Lambda functions (inventory lookup, order creation, refund issuance) that they want multiple different agents, built with different frameworks over time, to call as tools - without writing bespoke integration code per agent per API.",
-    constraints:
-      "- APIs are a mix of existing OpenAPI-documented REST endpoints and standalone Lambda functions\n- Multiple agent frameworks in use across teams, not just one\n- Some APIs require OAuth credentials the agent shouldn't have to manage itself\n- Want semantic/intelligent tool selection, not just a flat list of dozens of tools",
+      "A dozen internal REST APIs (OpenAPI-documented) and a few Lambda functions must become tools for agents built with different frameworks. Some need OAuth credentials the agent shouldn't manage, and the team wants intelligent tool selection rather than a flat list of dozens of tools.",
+    constraints: "",
     question:
-      "What AWS capability turns these into reusable, framework-agnostic agent tools, and how does it handle credentials?",
+      "Which AWS capability exposes these as reusable, framework-agnostic tools, and how does it handle credentials?",
     referenceSolution:
       "Use AgentCore Gateway: it converts OpenAPI-defined REST APIs, Smithy models, and Lambda functions into MCP tools automatically, so any MCP-capable agent framework (Strands, LangGraph, CrewAI, etc.) can call them without per-framework glue code - directly satisfying the 'multiple frameworks' requirement, since MCP is the standardized interface, not something tied to one SDK. Gateway also manages OAuth credentials on behalf of the tools (so individual agents don't need to handle secrets themselves) and performs semantic tool selection so agents aren't stuck picking blindly from a flat list of a dozen-plus tools. This beats hand-writing a tool wrapper per API per framework (brittle, duplicated work) and beats exposing raw REST endpoints directly to each agent (no credential management, no semantic selection).",
     rubricNotes:
@@ -61,11 +60,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "agentic-ai",
     situation:
-      "An agent needs to act on a user's behalf against third-party services (post a message to the user's Slack, create a GitHub issue), but the team is uneasy about embedding long-lived third-party credentials directly in agent code or Lambda environment variables.",
-    constraints:
-      "- Agent must call third-party services (Slack, GitHub) using properly scoped OAuth\n- Team doesn't want credentials hardcoded or stored ad hoc in Lambda env vars\n- Need a clear separation between 'who the agent is' and 'who the user is'\n- Built on AgentCore",
+      "An agent built on AgentCore must post to a user's Slack and create GitHub issues on their behalf, but the team won't embed long-lived third-party credentials in agent code or Lambda environment variables.",
+    constraints: "",
     question:
-      "What AgentCore capability addresses secure credential storage and identity for the agent itself?",
+      "Which AgentCore capability provides secure credential storage and identity for the agent itself?",
     referenceSolution:
       "Use AgentCore Identity: a central repository for agent identities (distinct from user-facing identity/OAuth), providing secure credential storage, OAuth 2.0 flows, and built-in support for common providers (Google, GitHub, Slack, Salesforce, Atlassian). This is conceptually like a Cognito user pool, but for agents rather than end users - it avoids hardcoding long-lived secrets in Lambda env vars or agent code, and keeps a clean separation between the agent's own identity and the end user's. Credentials are retrieved and refreshed securely through Identity rather than embedded statically.",
     rubricNotes:
@@ -311,11 +309,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "agentic-ai",
     situation:
-      "Before returning generated marketing copy to a user, the system runs several independent checks: a Bedrock Guardrail for policy violations, a brand-tone evaluator, and a factual-accuracy check against product data. Currently these run one after another, adding up latency, even though none depends on another's result.",
-    constraints:
-      "- Three checks, each independent of the others' outcome\n- Currently run sequentially, adding unnecessary latency\n- All three must complete before returning a response to the user\n- No need for voting/consensus - each check is a distinct kind of validation, not the same judgment repeated",
+      "Before returning marketing copy, a system runs three independent checks one after another: a Bedrock Guardrail, a brand-tone evaluator, and a factual-accuracy check. None depends on another's result, and all three must pass before responding.",
+    constraints: "",
     question:
-      "How should these checks be restructured to reduce latency?",
+      "How should the checks be restructured to reduce latency?",
     referenceSolution:
       "Use the Parallelization - sectioning pattern: since the three checks are independent subtasks with no dependency on each other's output, run them concurrently rather than sequentially, and only return the response once all three have completed (or fail fast if any one fails). This directly cuts latency versus the current sequential chain, without changing what each check actually validates. This is distinct from voting (which runs the same judgment multiple times for consensus) - here each check does something different, so sectioning is the correct fit.",
     rubricNotes:
@@ -715,11 +712,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "operational-efficiency",
     situation:
-      "A marketing site has a public FAQ page whose answers are generated once per question by a Bedrock model and rarely change. The exact same fixed set of roughly 50 questions is requested repeatedly by many different visitors with identical request parameters each time.",
-    constraints:
-      "- Fixed, finite set of ~50 known questions, requested repeatedly and identically\n- Answers change infrequently (occasional content updates)\n- Public, unauthenticated traffic\n- Want to avoid invoking the model again for a request that's byte-for-byte the same as one already served",
+      "About 50 fixed FAQ answers, generated once by a Bedrock model, are requested repeatedly and identically by public, unauthenticated visitors and rarely change.",
+    constraints: "",
     question:
-      "What caching tier fits this exact-match, public, repeat-traffic pattern?",
+      "Which caching tier fits best?",
     referenceSolution:
       "Use edge caching via CloudFront in front of API Gateway/Lambda/Bedrock: since requests for these ~50 FAQ questions are genuinely identical/fingerprintable (not just semantically similar) and the traffic is public/unauthenticated, CloudFront can serve repeat requests straight from the edge without invoking the model again at all - a stronger fit here than semantic caching, which exists specifically for differently-phrased-but-same-intent queries, a complexity this fixed, deterministic FAQ set doesn't have. Set a TTL appropriate to how often the underlying answers actually change, or invalidate the cache explicitly on content updates, since CloudFront won't automatically know when upstream content changes.",
     rubricNotes:
@@ -815,11 +811,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "operational-efficiency",
     situation:
-      "A RAG-based support assistant retrieves the top 20 chunks from a Knowledge Base for every query and stuffs all of them into the prompt. Costs and latency are high, and the team suspects a lot of those 20 chunks aren't actually relevant to any given question, but they're unsure how to cut volume without hurting answer quality.",
-    constraints:
-      "- Currently retrieving/injecting 20 chunks per query regardless of relevance\n- High token cost and latency directly tied to context size\n- Must not meaningfully hurt answer quality/completeness\n- Want a measurable approach, not just an arbitrary smaller number",
+      "A RAG assistant injects the top 20 Knowledge Base chunks into every prompt, driving up cost and latency. Many are probably irrelevant, but the team can't cut volume arbitrarily without hurting answer quality.",
+    constraints: "",
     question:
-      "What context-optimization techniques should be applied, and how should the trade-off be validated?",
+      "Which context-optimization techniques should be applied, and how should the trade-off be validated?",
     referenceSolution:
       "Apply context window optimization: reduce the number of retrieved chunks actually injected (retrieve top-20 but only pass through the top-k most relevant after a relevance-score cutoff, or re-rank and truncate), and filter chunks by metadata to drop ones that are off-topic for the query even if they scored reasonably on similarity. This directly targets the likely cause - many of the 20 chunks being irrelevant padding - rather than guessing at a smaller fixed number. To validate the trade-off isn't hurting quality, use Bedrock Evaluations to compare answer quality at different chunk counts/thresholds against a representative query set, rather than just picking an arbitrary smaller number and hoping it's fine.",
     rubricNotes:
@@ -965,11 +960,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "operational-efficiency",
     situation:
-      "A team knows a major product launch in six weeks will multiply their chat assistant's traffic several times over current levels. They want to make sure they have enough Bedrock capacity to handle it without last-minute scrambling or throttling errors on launch day.",
-    constraints:
-      "- Known, dated future traffic increase (not an unpredictable spike)\n- Want to avoid throttling errors on launch day\n- Need a concrete, measurable capacity plan, not just 'hope on-demand scales'\n- Enough lead time to request changes if needed",
+      "A product launch in six weeks will multiply a chat assistant's traffic several times over, and the team wants no throttling on launch day.",
+    constraints: "",
     question:
-      "How should the team plan and validate capacity ahead of the launch?",
+      "How should the team plan and validate Bedrock capacity ahead of the launch?",
     referenceSolution:
       "Work from projected tokens per minute (TPM) and requests per minute (RPM) for the expected launch-day traffic multiple, and use the AWS Service Quotas Bedrock capacity-planning tool to check current quotas against that projection. If projected TPM/RPM would exceed current quotas, request a quota increase well ahead of launch, since quota increases aren't always instant, or move the workload onto Provisioned Throughput if traffic is also fairly predictable/sustained rather than bursty-and-brief. CloudFormation templates can help template the capacity setup consistently. This gives the team a concrete, measurable plan rather than assuming on-demand serverless scaling alone will handle an N-times traffic multiple without any proactive quota check.",
     rubricNotes:

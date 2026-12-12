@@ -613,7 +613,15 @@ async function main() {
 
     await withBusyRetry(() => prisma.scenario.upsert({
       where: { slug: sc.slug },
-      update: { pageRequired },
+      // Refresh the prompt text too, so re-seeding picks up wording edits.
+      // Options/rubrics are only written on create.
+      update: {
+        pageRequired,
+        title: sc.title,
+        situation: sc.situation,
+        constraints: sc.constraints,
+        question: sc.question,
+      },
       create: {
         slug: sc.slug,
         title: sc.title,
