@@ -105,9 +105,11 @@ export default async function ScenarioDetailPage({
           <div className="prose prose-sm dark:prose-invert max-w-none">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{scenario.situation}</ReactMarkdown>
           </div>
-          <div className="prose prose-sm dark:prose-invert max-w-none">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{scenario.constraints}</ReactMarkdown>
-          </div>
+          {scenario.constraints.trim() && (
+            <div className="prose prose-sm dark:prose-invert max-w-none">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{scenario.constraints}</ReactMarkdown>
+            </div>
+          )}
           <div className="prose prose-sm dark:prose-invert max-w-none font-medium">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{scenario.question}</ReactMarkdown>
           </div>

@@ -236,11 +236,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "fundamentals-bedrock",
     situation:
-      "A healthcare clinic receives scanned paper intake forms (a mix of typed and handwritten fields: patient name, DOB, insurance ID, listed allergies) as PDFs and JPEGs. They want to automatically extract these fields into structured records for their EHR system, including validating that the insurance ID matches an expected format.",
-    constraints:
-      "- Input is scanned PDFs and JPEGs, not clean digital text\n- Need specific named fields extracted (not just free-text OCR)\n- Need format validation on at least one field (insurance ID)\n- Small ops team, want to avoid building custom OCR/ML pipelines from scratch",
+      "A clinic receives scanned intake forms (PDFs and JPEGs, typed and handwritten) and must extract patient name, DOB, insurance ID, and allergies into structured EHR records, validating the insurance ID format. The ops team is small and doesn't want to build a custom OCR/ML pipeline.",
+    constraints: "",
     question:
-      "What AWS service should perform this extraction, and how should the specific-field + validation requirement be configured?",
+      "Which AWS service should do the extraction, and how should the field and validation requirements be configured?",
     referenceSolution:
       "Use Amazon Bedrock Data Automation (BDA) with a custom Blueprint defining the exact fields needed (patient name, DOB, insurance ID, allergies list) as basic/custom fields, including a validation rule on the insurance ID field to check it matches the expected format. BDA's document processing accepts PDF/JPEG/PNG/TIFF/DOCX directly and can produce JSON output at the needed granularity. A custom Blueprint (rather than relying on 'standard output' guessing) is required because the clinic needs specific named fields, not just a generic text/JSON dump - Blueprints explicitly support field-level extraction, normalization, and validation (checking size/format/range). Processing is kicked off via InvokeDataAutomationAsync against a Project bundling this blueprint. This avoids building a custom OCR + NER + validation pipeline from scratch, which a small ops team shouldn't take on when a managed service does it directly.",
     rubricNotes:
@@ -340,11 +339,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "managing-data",
     situation:
-      "A pipeline writes conversation-turn records into DynamoDB at a steady rate: 15 items per second, with each item averaging 3.5 KB in size (rounded up to the nearest KB for billing purposes). The team is deciding how much provisioned write capacity to configure, and wants to avoid both over-provisioning (wasted cost) and under-provisioning (throttling).",
-    constraints:
-      "- 15 items/second sustained write rate\n- Each item is ~3.5 KB (round up to the nearest 1 KB boundary per WCU rules)\n- Using provisioned capacity mode (not on-demand) to control cost precisely\n- Want the minimum WCU that avoids ProvisionedThroughputExceededException under steady-state load",
+      "A pipeline writes 15 items per second to a provisioned-capacity DynamoDB table, each item about 3.5 KB.",
+    constraints: "",
     question:
-      "How many Write Capacity Units (WCUs) should be provisioned, and how is that number derived?",
+      "How many WCUs should be provisioned for steady state, and how is the number derived?",
     referenceSolution:
       "60 WCUs. One WCU covers one write/second for an item up to 1 KB; larger items consume proportionally more WCUs, rounded up to the next whole KB. A 3.5 KB item rounds up to 4 KB, which consumes 4 WCUs per write (4 KB / 1 KB = 4). At 15 writes/second, that's 15 * 4 = 60 WCUs. Provisioning less than 60 WCUs risks ProvisionedThroughputExceededException once burst capacity is exhausted; provisioning meaningfully more than 60 is paying for unused capacity. (If traffic were bursty/unpredictable rather than steady, on-demand mode - at roughly 2.5x the per-request cost of correctly-sized provisioned capacity - would be the better trade-off, but that's not what's described here.)",
     rubricNotes:
@@ -644,11 +642,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "agentic-ai",
     situation:
-      "A company wants an internal assistant employees can ask HR/IT/policy questions to, grounded in internal documents spread across SharePoint, Confluence, and S3. Critically, different documents have different access restrictions (e.g., only HR staff can see compensation-band documents), and the assistant must never reveal information from a document a given employee wouldn't otherwise be allowed to open.",
-    constraints:
-      "- Source documents live across SharePoint, Confluence, and S3 with varying per-document access restrictions\n- Hard requirement: answers must never leak content from documents the asking employee can't already access\n- Small platform team, wants a managed solution over building custom RAG + authorization from scratch\n- All usage is from employees inside the company network/identity system - no public-facing requirement",
+      "An internal assistant answers HR, IT, and policy questions from documents in SharePoint, Confluence, and S3, each with different access restrictions (for example, compensation bands visible only to HR). It must never reveal content from a document the asking employee can't already open, and a small platform team wants a managed solution.",
+    constraints: "",
     question:
-      "What should this assistant be built on, and what's the key integration that enforces the permission requirement?",
+      "What should it be built on, and which integration enforces the permission requirement?",
     referenceSolution:
       "Build this on Amazon Q Business, using its built-in data connectors for SharePoint, Confluence, and S3 (all explicitly supported, fully-managed RAG sources) rather than building a custom Knowledge Base + authorization layer. The critical integration is IAM Identity Center: when users authenticate through it, Q Business returns responses generated only from documents the authenticated user already has access to - this 'permission-aware answers' behavior is exactly the hard requirement stated (never leak restricted content). Admin Controls can additionally restrict the assistant to internal-only knowledge and block specific topics if needed, but the permission-awareness itself comes from the Identity Center integration, not from guardrails. This avoids the platform team building custom per-document ACL-checking logic themselves. (Caveat worth flagging even though not relevant to this specific scenario: this entire approach is unavailable in AWS GovCload, which only supports classic QuickSight BI with no AI features - if this company ever needed a GovCloud deployment, this architecture would need to be rebuilt.)",
     rubricNotes:
@@ -694,11 +691,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "agentic-ai",
     situation:
-      "A team is building a personal productivity agent that should: (1) hold a coherent conversation within a single session, and (2) remember facts and preferences a user has mentioned in *previous* sessions (e.g., 'I prefer morning meetings' stated last week) without the user repeating themselves every time.",
-    constraints:
-      "- Must support natural multi-turn conversation within one session\n- Must recall facts/preferences stated in prior sessions, not just the current one\n- Using Strands Agents as the underlying framework\n- Wants a managed, serverless memory solution rather than hand-rolling a database schema for this",
+      "A personal productivity agent built with Strands must hold a coherent conversation within a session and remember preferences stated in earlier sessions.",
+    constraints: "- Managed, serverless memory preferred over a hand-rolled database schema",
     question:
-      "How should short-term and long-term memory be designed for this agent?",
+      "How should short-term and long-term memory be designed?",
     referenceSolution:
       "Short-term memory: the current session's chat history/events, which Strands handles naturally as part of its agent loop (conversation context carried through the current interaction). Long-term memory: facts and preferences extracted across sessions need to persist beyond a single conversation - this is what AgentCore Memory (or, since Strands natively integrates with it, Mem0) is for: it stores 'Memory Records' representing extracted insights (user preferences, semantic facts, session summaries) as 'Strategies,' separate from raw chat transcripts. The key design point the question is testing: don't just keep appending to one long chat-history blob and hope the model 'remembers' - that's short-term memory only and doesn't survive a new session cleanly, nor does it scale well as history grows. A managed option (AgentCore Memory or Mem0) avoids the team hand-building a custom facts/preferences database and retrieval logic themselves, fitting the 'managed, serverless' requirement.",
     rubricNotes:
@@ -798,11 +794,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "operational-efficiency",
     situation:
-      "A support chat system currently sends every single query to the largest, most expensive Bedrock model available, regardless of complexity. Analysis shows roughly 70% of queries are simple lookups ('what's my order status') while the remaining 30% require genuine multi-step reasoning (complex billing disputes, policy exceptions). The team wants to cut cost significantly without degrading quality on the harder 30%.",
-    constraints:
-      "- 70% of traffic is simple, 30% is genuinely complex\n- Currently 100% of traffic uses the largest/most expensive model\n- Must not degrade answer quality on the complex 30%\n- Wants to measure the cost/quality trade-off with data, not guesswork",
+      "A support chat sends every query to the largest Bedrock model, yet about 70% of queries are simple lookups and 30% need multi-step reasoning. Quality on the hard 30% must not drop, and the team wants to measure the cost/quality trade-off with data.",
+    constraints: "",
     question:
-      "What architecture change reduces cost while protecting quality on complex queries?",
+      "Which change cuts cost the MOST without degrading quality on the complex queries?",
     referenceSolution:
       "Introduce tiered/dynamic model routing: route the ~70% of simple queries to a smaller, cheaper model, and reserve the large model for the ~30% that are genuinely complex, using either Bedrock's native Intelligent Prompt Routing or a custom router (a Flow condition, Lambda, or a Strands/Agent Squad agent equipped with a 'complexity scoring' tool). Before rolling this out, validate the approach with Bedrock Evaluations' model-comparison feature against the team's own prompt dataset, paired with token-count/cost tracking, to confirm the smaller model genuinely performs well enough on the simple-query subset and that quality on the complex subset is unaffected (since complex queries still go to the large model, not because the small model magically handles them). This directly exploits the fact that 'smarts' aren't needed for simple lookups, cutting cost on the 70% majority without touching how the 30% complex tier is served.",
     rubricNotes:
@@ -898,11 +893,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "operational-efficiency",
     situation:
-      "A team has successfully fine-tuned a Titan custom model in Bedrock for a specialized classification task and now wants to deploy it to production as cheaply as possible, ideally using standard on-demand, pay-per-call pricing like they do for their other (non-customized) model usage elsewhere in the app.",
-    constraints:
-      "- The model in question is a fine-tuned/customized Bedrock model, not a base foundation model\n- Team's default preference is on-demand pricing wherever possible\n- Wants the lowest realistic cost path to production, not just 'cheapest in theory'\n- Traffic volume for this specific classification task is moderate but fairly steady",
+      "A team fine-tuned a Titan model in Bedrock for steady, moderate-volume classification and wants to serve it on standard on-demand pay-per-call pricing, like their other models.",
+    constraints: "",
     question:
-      "Can this fine-tuned model be served on-demand, and what's the correct cost-effective deployment path?",
+      "Can it be served on-demand, and what is the most cost-effective deployment path?",
     referenceSolution:
       "No - customized/fine-tuned Bedrock models cannot be served on standard on-demand pricing; they require Provisioned Throughput (provisioned by Tokens or Model Units), and inference calls must reference the provisioned model's ARN as the modelId. This is a hard platform requirement, not a cost-optimization choice the team gets to make. Given that Provisioned Throughput is mandatory here, the actual cost-effective path is to right-size the Provisioned Throughput commitment to the steady, moderate traffic volume described (rather than over-provisioning for a hypothetical peak), and to validate with Bedrock Evaluations / CloudWatch monitoring that the fine-tuned model is genuinely needed for this task (vs. a prompt-engineered or RAG-based approach on a stock on-demand model, which would avoid the Provisioned Throughput requirement entirely if it could achieve comparable accuracy).",
     rubricNotes:
@@ -952,11 +946,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "sagemaker",
     situation:
-      "A payments company has trained a new version of its fraud-detection model and wants to replace the currently deployed production version. Given the high stakes of fraud decisions, they want to catch any regression (e.g., more false declines of legitimate transactions) before it affects most of their traffic, and be able to automatically back out if something goes wrong.",
-    constraints:
-      "- High-stakes decisions (false declines directly hurt legitimate customers)\n- Must catch regressions before they affect most traffic\n- Needs automatic rollback if monitoring detects a problem\n- Some tolerance for a slower rollout in exchange for safety",
+      "A payments company wants to replace its production fraud-detection model with a new version. False declines of legitimate transactions are costly, so regressions must be caught before they affect most traffic, with automatic rollback.",
+    constraints: "",
     question:
-      "What SageMaker deployment strategy fits this risk profile?",
+      "Which SageMaker deployment strategy provides the SAFEST rollout?",
     referenceSolution:
       "Use a Canary deployment guardrail strategy: shift a small portion of live traffic to the new model version first, closely monitor its behavior (false-decline rate, latency, error rate) via SageMaker Model Monitor/CloudWatch, and only proceed to shift the rest of traffic once the canary slice looks healthy - with auto-rollback configured to revert to the previous (blue) model version automatically if monitoring detects a regression. This fits the stated risk profile better than 'all at once' (which exposes 100% of traffic immediately to a potential regression) or a fast linear ramp (which moves through traffic increments faster than Canary's initial small-slice validation). Shadow Testing is a complementary technique worth mentioning (comparing the new model's predictions against production traffic without actually serving its decisions) as an even more conservative pre-step before canary, but Canary with auto-rollback is the core answer to 'control the blast radius of a regression and auto-recover.'",
     rubricNotes:
@@ -1052,11 +1045,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "sagemaker",
     situation:
-      "A retail company has 1 million unlabeled product photos and needs them labeled by category for a new image-classification model. A quote from a fully outsourced, white-glove labeling service came back expensive. The ML team wants to cut labeling cost substantially while keeping label quality high and without taking on heavy ML engineering work themselves to build a custom active-learning system.",
-    constraints:
-      "- 1 million images need category labels\n- A fully outsourced turnkey quote is more expensive than the team wants to pay\n- Team doesn't want to build custom active-learning infrastructure from scratch\n- Label quality must remain high",
+      "A retailer must label 1 million product photos by category. A fully outsourced labeling quote is too expensive and the team won't build custom active-learning infrastructure, but label quality must stay high.",
+    constraints: "",
     question:
-      "What's the most cost-effective labeling approach here?",
+      "Which labeling approach is the MOST cost-effective?",
     referenceSolution:
       "Use SageMaker Ground Truth (not the fully turnkey Ground Truth Plus, and not a custom-built active-learning system). Ground Truth's built-in active-learning behavior trains its own model as labeling progresses and routes only the ambiguous images (ones the model isn't yet confident about) to human labelers, which can cut labeling cost by up to ~70% compared to having humans label every single image - without the team having to build that active-learning loop themselves, since it's a managed capability of the service. Human labelers can be sourced via Mechanical Turk, the team's own staff, or a professional labeling vendor, whichever fits budget/quality needs best. Ground Truth Plus (the fully outsourced, AWS-managed turnkey option) is the pricier option the team already found too expensive in spirit - standard Ground Truth with its active-learning cost reduction is the better fit for 'cut cost substantially without building custom infrastructure.'",
     rubricNotes:
@@ -1102,11 +1094,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "sagemaker",
     situation:
-      "A manufacturer wants real-time visual defect detection on a production line using a model trained in SageMaker. The factory floor has unreliable internet connectivity, and inspection decisions need to happen with very low latency, locally, without round-tripping to the cloud for every frame.",
-    constraints:
-      "- Unreliable/intermittent internet connectivity on the factory floor\n- Very low latency required - no round-trip to the cloud per inference\n- Model is trained in SageMaker in the cloud\n- Needs to run on edge hardware physically present at the factory",
+      "A manufacturer needs real-time visual defect detection on a production line using a SageMaker-trained model. The factory has unreliable internet, and decisions must be made locally with very low latency.",
+    constraints: "",
     question:
-      "How should this model be deployed to meet the connectivity and latency constraints?",
+      "How should the model be deployed?",
     referenceSolution:
       "Compile the trained model with SageMaker Neo for the target edge hardware (matching the appropriate chip family - ARM/Intel/Nvidia), then deploy it to the factory floor via AWS IoT Greengrass, which is exactly how 'train once in the cloud, run anywhere, including a true edge device with unreliable connectivity' is achieved - inference then happens locally using Lambda inference applications on the Greengrass device, with no dependency on round-tripping to a cloud endpoint for every frame. This is the correct choice over deploying a Neo-compiled model to a standard HTTPS endpoint, because an HTTPS endpoint still requires network connectivity for every inference call (even though it's on a Neo-optimized, matched instance type in the cloud) - which doesn't solve the 'unreliable connectivity, must run locally' requirement. IoT Greengrass is specifically the path to genuine on-device edge inference.",
     rubricNotes:
@@ -1206,11 +1197,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "EASY",
     domainSlug: "more-tools",
     situation:
-      "A document-processing pipeline occasionally receives large bursts of uploads (hundreds of documents within a few minutes, e.g., after a scheduled batch export from another system) that then need to be run through Bedrock Data Automation and have their extracted text embedded into a Knowledge Base. Processing each document end-to-end takes a few seconds, well under the burst arrival rate.",
-    constraints:
-      "- Bursty arrival pattern: large spikes, not steady traffic\n- Per-document processing is slower than the burst arrival rate\n- Must not lose documents if a processing spike temporarily exceeds capacity\n- Wants to avoid over-provisioning processing capacity to handle rare peak bursts",
+      "A document pipeline receives bursts of hundreds of uploads within minutes, each needing a few seconds of Bedrock Data Automation and embedding work, which is slower than the arrival rate. No document may be lost, and the team won't over-provision for rare peaks.",
+    constraints: "",
     question:
-      "What should sit between document arrival and the BDA/embedding processing step to handle this gracefully?",
+      "What should sit between document arrival and processing?",
     referenceSolution:
       "Insert an Amazon SQS queue between the upload/ingestion step and the BDA+embedding processing step: uploads enqueue a processing message (e.g., an S3 object reference) immediately regardless of burst size, and a pool of workers (Lambda or similar, scaled by queue depth) drains the queue at a sustainable rate, calling BDA and then the embedding/Knowledge-Base-ingestion step per document. This decouples the bursty arrival rate from the steadier processing rate: no documents are lost during a burst (they simply queue up briefly), and the team doesn't need to over-provision processing capacity for peak bursts that are rare - the queue absorbs the burst and smooths it into sustainable throughput. This is the textbook event-driven decoupling pattern the course repeatedly points to SQS for.",
     rubricNotes:
@@ -1410,11 +1400,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "HARD",
     domainSlug: "governance-qa",
     situation:
-      "A SaaS company runs a shared data lake on S3/Glue serving multiple customer organizations ('tenants') from the same underlying tables, which in turn feed a shared Bedrock Knowledge Base setup. Each tenant must only ever see rows belonging to their own organization when the system retrieves data - a tenant must never see another tenant's rows, even though they share the same physical tables.",
-    constraints:
-      "- Multiple tenants share the same underlying Glue-cataloged tables\n- Hard isolation requirement: tenant A must never see tenant B's rows\n- Isolation must be enforced centrally, not re-implemented in every consuming application\n- Already using Glue for cataloging/ETL",
+      "A SaaS data lake on S3/Glue serves multiple tenants from the same tables and feeds a shared Bedrock Knowledge Base setup. Tenant A must never see tenant B's rows, and isolation must be enforced centrally rather than in every consuming app.",
+    constraints: "",
     question:
-      "What should enforce the per-tenant row-level isolation on top of the shared Glue-cataloged tables?",
+      "What should enforce per-tenant row-level isolation?",
     referenceSolution:
       "Use AWS Lake Formation's Data Filters to implement row-level security: grant SELECT permissions on the shared tables scoped by a row filter keyed on tenant ID (e.g., 'all columns, but only rows where tenant_id = <this tenant>'), created via the console or the CreateDataCellsFilter API. This enforces isolation centrally at the data-access layer itself, under Lake Formation's governance, rather than relying on every consuming application (including whatever retrieves data for the Knowledge Base) to correctly re-implement tenant-filtering logic independently - which would be fragile and easy to get wrong in just one forgotten code path. This is specifically the 'all columns + row filter = row-level security' configuration the course calls out, as opposed to column-level (all rows + specific columns) or cell-level (both) filtering, which solve different isolation problems.",
     rubricNotes:
@@ -1464,11 +1453,10 @@ export const SCENARIOS: ScenarioRaw[] = [
     difficulty: "MEDIUM",
     domainSlug: "security-identity-compliance",
     situation:
-      "A company signs AI-generated content certificates (e.g., 'this report was produced and verified by our system on this date') and wants external partners - who do not have AWS credentials or any ability to call the KMS API - to be able to independently verify the signature's authenticity using just a public key.",
-    constraints:
-      "- External partners cannot call the KMS API and have no AWS credentials\n- Verification must be possible using just a downloadable public key\n- Signing happens inside the company's AWS account\n- Needs cryptographic sign/verify capability, not just encrypt/decrypt",
+      "A company signs AI-generated content certificates and needs external partners, who have no AWS credentials and can't call KMS, to verify signatures using only a downloadable public key.",
+    constraints: "",
     question:
-      "What type of KMS key fits this requirement, and why not the alternative?",
+      "Which KMS key type fits, and why not the alternative?",
     referenceSolution:
       "Use an asymmetric KMS key (RSA or ECC key pair) configured for sign/verify operations. The public key half is downloadable and can be distributed to external partners, who can then verify signatures entirely outside of AWS using standard cryptographic libraries - they never need to call the KMS API or hold AWS credentials, matching the stated constraint exactly. A symmetric KMS key (AES-256) would not work here: symmetric keys are single-key encrypt/decrypt only, the key material is never exposed even to the account owner, and any operation using it requires calling the KMS API - which external partners with no AWS credentials explicitly cannot do. Symmetric keys are the right default for data encrypted/decrypted entirely within AWS-integrated services, but this scenario's 'verify outside of AWS, no API access' requirement is specifically what asymmetric keys are for.",
     rubricNotes:
