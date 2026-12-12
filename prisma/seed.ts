@@ -1,5 +1,6 @@
 import { PrismaClient, ScenarioType, Difficulty } from "@prisma/client";
 import { PrismaLibSQL } from "@prisma/adapter-libsql";
+import { assignPageRequired } from "./seed-data/page-gating";
 
 // Same adapter construction as src/lib/prisma.ts and prisma.config.ts - this
 // script runs standalone (via tsx, outside the CLI's own adapter wiring), so
@@ -587,29 +588,15 @@ async function main() {
   );
   const SCENARIOS = [...BASE_SCENARIOS, ...batchModules.flat()];
 
-  // Spread each domain's scenarios across that domain's page range (its start
-  // page up to the next domain's start page), so unlocking feels gradual
-  // rather than jumping 3-5 scenarios free every time a new domain begins.
-  const sortedDomains = [...DOMAINS].sort((a, b) => a.order - b.order);
-  const domainsBySlug = new Map(sortedDomains.map((d, i) => [
-    d.slug,
-    { page: d.page, nextPage: sortedDomains[i + 1]?.page ?? 520 },
-  ]));
-  const scenariosByDomain = new Map<string, number>();
-  for (const sc of SCENARIOS) {
-    scenariosByDomain.set(sc.domainSlug, (scenariosByDomain.get(sc.domainSlug) ?? 0) + 1);
-  }
-  const seenIndexByDomain = new Map<string, number>();
+  // Unlock pages: never before a scenario's own domain is read, but interleaved
+  // across domains rather than one topic at a time (see page-gating.ts).
+  const pageRequiredBySlug = assignPageRequired(SCENARIOS, DOMAINS);
 
   for (const sc of SCENARIOS) {
     const domainId = domainMap.get(sc.domainSlug);
     if (!domainId) throw new Error(`Unknown domain slug: ${sc.domainSlug}`);
 
-    const range = domainsBySlug.get(sc.domainSlug)!;
-    const total = scenariosByDomain.get(sc.domainSlug)!;
-    const index = seenIndexByDomain.get(sc.domainSlug) ?? 0;
-    seenIndexByDomain.set(sc.domainSlug, index + 1);
-    const pageRequired = Math.round(range.page + (index * (range.nextPage - range.page)) / total);
+    const pageRequired = pageRequiredBySlug.get(sc.slug)!;
 
     await withBusyRetry(() => prisma.scenario.upsert({
       where: { slug: sc.slug },
